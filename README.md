@@ -121,6 +121,10 @@ http://127.0.0.1:5001
 | [Nama Anggota 3] | [NIM] | [Peran] |
 | [Nama Anggota 4] | [NIM] | [Peran] |
 
+## 📑 Laporan
+
+Laporan kelompok (PDF) tersedia di [Releases](https://github.com/Emil-02/Sistem_ReservasiTiketBioskop/releases/tag/laporan) agar repositori tetap ringan.
+
 ## 📄 Lisensi
 
 Proyek ini dibuat untuk keperluan tugas mata kuliah **Sistem Terdistribusi**.
