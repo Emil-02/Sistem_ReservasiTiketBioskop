@@ -45,6 +45,26 @@ class DistributedModeTest(unittest.TestCase):
         self.assertEqual(panggil.call_args.args[:3],
                          ("makassar", "/api/internal/booking", "POST"))
 
+    @patch("app.jaringan.panggil")
+    def test_node_mati_tidak_membocorkan_detail_error(self, panggil):
+        detail = "Node makassar tidak dapat dihubungi: <urlopen error [Errno 111] Connection refused>"
+        panggil.side_effect = RuntimeError(detail)
+        with self.assertLogs(aplikasi.app.logger, "WARNING") as log:
+            booking = self.client.post("/api/booking", json={
+                "cabang": "makassar", "kursi": ["A1"], "nama": "Budi"})
+            denah = self.client.get("/api/denah/makassar")
+            nodes = self.client.get("/api/nodes")
+
+        self.assertEqual(booking.status_code, 503)
+        self.assertEqual(denah.status_code, 503)
+        cabang_mati = [n for n in nodes.get_json() if not n["online"]]
+        self.assertEqual({n["kunci"] for n in cabang_mati}, {"makassar", "surabaya"})
+        for pesan in [booking.get_json()["error"], denah.get_json()["error"],
+                      *(n["error"] for n in cabang_mati)]:
+            self.assertNotIn("Errno", pesan)
+            self.assertIn("tidak dapat dihubungi", pesan)
+        self.assertIn("Errno 111", log.output[0])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -86,6 +86,10 @@ pip install -r requirements.txt
 python app.py
 ```
 
+Tambahkan `--debug` hanya saat mengembangkan aplikasi. Mode debug menyalakan
+debugger Flask dan otomatis hanya mendengarkan di `127.0.0.1`, karena debugger
+dapat menjalankan kode Python dari browser.
+
 ### 5. Buka di browser
 
 ```

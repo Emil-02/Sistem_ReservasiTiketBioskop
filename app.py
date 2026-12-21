@@ -23,6 +23,12 @@ def akses_dari_server():
             and (not jaringan.aktif() or jaringan.NODE_ID == "jakarta"))
 
 
+def _node_gagal(cabang, exc):
+    """Detail kegagalan dicatat di log server; pengguna hanya menerima pesan umum."""
+    app.logger.warning("Gagal menghubungi node %s: %s", cabang, exc)
+    return f"Server cabang {bioskop.NODES[cabang].nama} sedang tidak dapat dihubungi."
+
+
 def _snapshot_lokal(kunci, ambil_log=False):
     node = bioskop.NODES[kunci]
     data = {
@@ -58,7 +64,7 @@ def snapshot_nodes(ambil_log=False):
                     kunci, "/api/internal/status" + ("?log=1" if ambil_log else "")))
             except RuntimeError as exc:
                 data = _snapshot_lokal(kunci, ambil_log)
-                data.update({"online": False, "error": str(exc)})
+                data.update({"online": False, "error": _node_gagal(kunci, exc)})
                 hasil.append(data)
         return hasil
     hasil = []
@@ -121,7 +127,7 @@ def api_denah(cabang):
         try:
             return jsonify(jaringan.panggil(cabang, "/api/internal/denah"))
         except RuntimeError as exc:
-            return jsonify({"error": str(exc)}), 503
+            return jsonify({"error": _node_gagal(cabang, exc)}), 503
     node = bioskop.NODES[cabang]
     return jsonify({"kursi": node.kursi, "harga": node.harga,
                     "saldo": transaksi_2pc.DOMPET["saldo"]})
@@ -147,7 +153,7 @@ def api_booking():
         try:
             hasil = jaringan.panggil(cabang, "/api/internal/booking", "POST", data)
         except RuntimeError as exc:
-            return jsonify({"error": str(exc)}), 503
+            return jsonify({"error": _node_gagal(cabang, exc)}), 503
         return jsonify(hasil)
     hasil = transaksi_2pc.jalankan_2pc(cabang, daftar_kursi, nama)
     hasil["denah"] = bioskop.NODES[cabang].kursi
@@ -237,7 +243,7 @@ def api_admin_harga():
                 jaringan.panggil(cabang, "/api/internal/harga", "POST", {"harga": harga})
                 langkah.append(f"Cabang {cabang.title()} menerima pembaruan")
             except RuntimeError as exc:
-                langkah.append(str(exc))
+                langkah.append(_node_gagal(cabang, exc))
     elif data.get("mode") == "sync":
         langkah = replikasi.update_harga_sync(harga)
     else:
@@ -293,6 +299,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Server node Nusantara Cinema")
     parser.add_argument("--node", choices=bioskop.NODES, help="jakarta/makassar/surabaya")
     parser.add_argument("--port", type=int, default=5001)
+    parser.add_argument("--debug", action="store_true",
+                        help="aktifkan debugger Flask (hanya 127.0.0.1, untuk pengembangan)")
     args = parser.parse_args()
     if args.node:
         jaringan.NODE_ID = args.node
@@ -308,4 +316,6 @@ if __name__ == "__main__":
     # Beri Flask waktu untuk mulai sebelum halaman dibuka. Reloader dimatikan
     # agar browser tidak terbuka dua kali saat menjalankan mode debug.
     threading.Timer(1.0, lambda: webbrowser.open(server_url)).start()
-    app.run(debug=True, use_reloader=False, host="0.0.0.0", port=args.port, threaded=True)
+    # Debugger Werkzeug bisa menjalankan kode Python, jadi jangan dibuka ke jaringan.
+    host = "127.0.0.1" if args.debug else "0.0.0.0"
+    app.run(debug=args.debug, use_reloader=False, host=host, port=args.port, threaded=True)
